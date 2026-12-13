@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 전국 날씨</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sky1:light-dark(#4aa3ff,#0d1b3d);--sky2:light-dark(#bfe3ff,#24366b);--bg:light-dark(#ffffff,#0b1226);--ink:light-dark(#10223d,#e9f0ff);--mute:light-dark(#5b6b82,#9fb0cf);--line:light-dark(#e6edf6,#1e2a48);--sun:#ffb400;--warm:#e8590c;--cold:#1c7ed6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR','Malgun Gothic',sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:auto}
+header{background:linear-gradient(180deg,var(--sky1),var(--sky2));color:#fff;position:relative;overflow:hidden}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center}
+@media(max-width:760px){header .wrap{grid-template-columns:minmax(0,1fr)}}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+nav b{font-size:18px}
+select,button{font:inherit;font-size:16px;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:rgba(255,255,255,.22);color:#fff;cursor:pointer}
+select option{color:#10223d}
+select:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1{font:900 clamp(34px,6vw,52px)/1.05 'Noto Sans KR',sans-serif;margin:0 0 6px}
+.now{font:900 clamp(64px,13vw,128px)/1 'Noto Sans KR',sans-serif;letter-spacing:-3px}
+.meta{font-size:17px;opacity:.95}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chips span{background:rgba(255,255,255,.2);padding:6px 12px;border-radius:99px;font-size:15px}
+.chips .warn{background:#fff;color:var(--warm);font-weight:700}
+#art{width:100%;max-height:340px}
+h2{font:700 clamp(24px,3.5vw,32px)/1.2 'Noto Sans KR',sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 32px}
+.row{display:grid;grid-template-columns:4em 2.2em minmax(0,1fr) 3.2em;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;background:none;color:inherit;border-radius:0;min-height:56px;text-align:left;width:100%;font-size:16px;padding-inline:4px}
+.row:hover,.row.on{background:light-dark(#f1f7ff,#14203d)}
+.row b{font-size:17px}
+.row svg{width:30px;height:30px}
+.bar{position:relative;height:8px;border-radius:9px;background:var(--line)}
+.bar i{position:absolute;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,var(--cold),var(--warm))}
+.bar small{position:absolute;top:10px;font-size:13px;color:var(--mute);white-space:nowrap}
+.rain{font-size:14px;text-align:right;color:var(--mute)}
+.rain.hi{color:var(--cold);font-weight:700}
+.hours{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.hours div{flex:none;width:64px;text-align:center;padding:10px 4px;border-radius:12px;background:light-dark(#f4f8fd,#111b36);scroll-snap-align:start;font-size:14px}
+.hours b{display:block;font-size:17px}
+.hours svg{width:28px;height:28px}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+#err{display:none;background:#fff1f0;color:#a61e1e;padding:12px 16px;border-radius:10px;margin-top:16px}
+@media(prefers-reduced-motion:no-preference){#art .spin{transform-origin:330px 120px;animation:r 60s linear infinite}@keyframes r{to{transform:rotate(360deg)}}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <nav><b>오늘의 전국 날씨</b>
+        <span><label for="city" hidden>도시</label><select id="city"></select> <button id="reload" type="button">새로고침</button></span>
+      </nav>
+      <h1 id="title">날씨를 불러오는 중…</h1>
+      <div class="now" id="now">--°</div>
+      <div class="meta" id="meta"></div>
+      <div class="chips" id="chips"></div>
+      <div id="err"></div>
+    </div>
+    <svg id="art" viewBox="0 0 440 300" aria-hidden="true"></svg>
+  </div>
+</header>
+
+<section class="band"><div class="wrap">
+  <h2>시간별 예보</h2>
+  <p class="sub" id="hsub">앞으로 24시간</p>
+  <div class="hours" id="hours"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>전국 주요 도시</h2>
+  <p class="sub">오늘 최저~최고 기온과 강수확률 · 도시를 누르면 위에서 자세히 볼 수 있어요</p>
+  <div class="grid" id="list"></div>
+</div></section>
+
+<footer class="band"><div class="wrap" id="foot">데이터: Open-Meteo (open-meteo.com) · 미세먼지 등급은 환경부 기준</div></footer>
+
+<script>
+{
+const C=[['인천',37.4563,126.7052],['서울',37.5665,126.978],['수원',37.2636,127.0286],['춘천',37.8813,127.7298],['강릉',37.7519,128.8761],['청주',36.6424,127.489],['대전',36.3504,127.3845],['전주',35.8242,127.148],['광주',35.1595,126.8526],['대구',35.8714,128.6014],['울산',35.5384,129.3114],['부산',35.1796,129.0756],['제주',33.4996,126.5312]];
+const $=id=>document.getElementById(id);
+const sky=c=>c<=0?'맑음':c==1?'대체로 맑음':c==2?'구름 조금':c==3?'흐림':c<=48?'안개':c<=57?'이슬비':c<=65?'비':c<=67?'어는 비':c<=77?'눈':c<=82?'소나기':c<=86?'눈보라':'뇌우';
+const kind=c=>c<=1?'sun':c==2?'part':c==3?'cloud':c<=48?'fog':(c>=71&&c<=77)||c==85||c==86?'snow':c>=95?'storm':'rain';
+const grade=(v,l)=>v==null?'-':v<=l[0]?'좋음':v<=l[1]?'보통':v<=l[2]?'나쁨':'매우나쁨';
+const cloud=(x,y,s,f)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="18" rx="46" ry="6" fill="rgba(0,0,0,.12)"/><path d="M-44 10a20 20 0 0 1 14-30a28 28 0 0 1 52-6a22 22 0 0 1 22 36z" fill="${f}"/><path d="M-44 10h88a22 22 0 0 0 0-4h-86z" fill="rgba(0,0,0,.08)"/></g>`;
+const sun=(x,y,r)=>`<g class="spin">${[...Array(12)].map((_,i)=>`<rect x="${x-3}" y="${y-r-26}" width="6" height="16" rx="3" fill="#ffd43b" transform="rotate(${i*30} ${x} ${y})"/>`).join('')}</g><circle cx="${x}" cy="${y}" r="${r}" fill="#ffc21a"/><circle cx="${x-8}" cy="${y-8}" r="${r*.6}" fill="#ffd95a"/>`;
+const drops=(n,x,y,snow)=>[...Array(n)].map((_,i)=>snow?`<circle cx="${x+i*26}" cy="${y+(i%2)*18}" r="5" fill="#fff"/>`:`<path d="M${x+i*26} ${y+(i%2)*18}l-6 16" stroke="#9fd0ff" stroke-width="5" stroke-linecap="round"/>`).join('');
+function scene(k){
+  let s=`<ellipse cx="220" cy="290" rx="240" ry="40" fill="rgba(255,255,255,.18)"/>`;
+  if(k=='sun')s+=sun(330,120,58);
+  if(k=='part')s+=sun(330,100,48)+cloud(230,170,1.6,'#fff');
+  if(k=='cloud')s+=cloud(300,110,1.3,'#e3ebf5')+cloud(200,170,1.8,'#fff');
+  if(k=='fog')s+=cloud(250,120,1.6,'#eef2f7')+[0,1,2].map(i=>`<rect x="${90+i*20}" y="${200+i*24}" width="${260-i*30}" height="10" rx="5" fill="rgba(255,255,255,.7)"/>`).join('');
+  if(k=='rain'||k=='storm')s+=cloud(300,100,1.3,'#c9d4e3')+cloud(210,150,1.8,'#eef3f9')+drops(7,140,200,false);
+  if(k=='storm')s+=`<path d="M235 185l-22 44h20l-14 40 40-56h-22l16-28z" fill="#ffd43b"/>`;
+  if(k=='snow')s+=cloud(300,100,1.3,'#dfe7f1')+cloud(210,150,1.8,'#fff')+drops(7,140,200,true);
+  return s;
+}
+function icon(c){
+  const k=kind(c);
+  return `<svg viewBox="0 0 440 300">${scene(k).replace(/class="spin"/,'')}</svg>`;
+}
+let W=[],A=[],cur=0;
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function show(i){
+  cur=i;try{localStorage.setItem('wcity',i)}catch(e){}
+  $('city').value=i;
+  const d=W[i],q=A[i],c=d.daily.weather_code[0];
+  const mn=Math.round(d.daily.temperature_2m_min[0]),mx=Math.round(d.daily.temperature_2m_max[0]),r=d.daily.precipitation_probability_max[0];
+  $('title').textContent=`${C[i][0]} · ${sky(c)}`;
+  $('now').textContent=Math.round(d.current.temperature_2m)+'°';
+  $('meta').textContent=`최저 ${mn}° · 최고 ${mx}° · 체감 ${Math.round(d.current.apparent_temperature)}° · 바람 ${Math.round(d.current.wind_speed_10m/3.6)}m/s`;
+  const t=[`강수확률 ${r}%`];
+  if(q)t.push(`미세먼지 ${grade(q.current.pm10,[30,80,150])}`,`초미세먼지 ${grade(q.current.pm2_5,[15,35,75])}`);
+  const w=[];if(r>=50)w.push('우산 챙기세요');if(mn<=0)w.push('영하권, 따뜻하게');if(d.current.wind_speed_10m>=36)w.push('바람 강함');
+  $('chips').innerHTML=t.map(x=>`<span>${esc(x)}</span>`).join('')+w.map(x=>`<span class="warn">${esc(x)}</span>`).join('');
+  $('art').innerHTML=scene(kind(c));
+  const h=d.hourly,now=new Date(),st=h.time.findIndex(x=>new Date(x)>=new Date(now.getFullYear(),now.getMonth(),now.getDate(),now.getHours()));
+  $('hsub').textContent=`${C[i][0]} · 앞으로 24시간`;
+  $('hours').innerHTML=h.time.slice(st,st+24).map((x,j)=>`<div>${+x.slice(11,13)}시${icon(h.weather_code[st+j])}<b>${Math.round(h.temperature_2m[st+j])}°</b>${h.precipitation_probability[st+j]}%</div>`).join('');
+  document.querySelectorAll('.row').forEach((b,j)=>b.classList.toggle('on',j==i));
+}
+function list(){
+  const mins=W.map(d=>d.daily.temperature_2m_min[0]),maxs=W.map(d=>d.daily.temperature_2m_max[0]);
+  const lo=Math.floor(Math.min(...mins))-1,hi=Math.ceil(Math.max(...maxs))+1,p=v=>(v-lo)/(hi-lo)*100;
+  $('list').innerHTML=W.map((d,i)=>{
+    const mn=d.daily.temperature_2m_min[0],mx=d.daily.temperature_2m_max[0],r=d.daily.precipitation_probability_max[0];
+    return `<button class="row" type="button" data-i="${i}"><b>${C[i][0]}</b>${icon(d.daily.weather_code[0])}<span class="bar" title="${esc(sky(d.daily.weather_code[0]))}"><i style="left:${p(mn)}%;right:${100-p(mx)}%"></i><small style="left:${p(mn)}%">${Math.round(mn)}° ~ ${Math.round(mx)}°</small></span><span class="rain${r>=50?' hi':''}">${r}%</span></button>`;
+  }).join('');
+}
+async function load(){
+  $('err').style.display='none';$('title').textContent='날씨를 불러오는 중…';
+  const la=C.map(c=>c[1]).join(','),lo=C.map(c=>c[2]).join(',');
+  try{
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=2`);
+    if(!r.ok)throw new Error(r.status);
+    W=await r.json();
+    try{const a=await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5&timezone=Asia%2FSeoul`);A=a.ok?await a.json():[]}catch(e){A=[]}
+    list();
+    let s=0;try{s=+localStorage.getItem('wcity')||0}catch(e){}
+    show(s<C.length?s:0);
+    const n=new Date();
+    $('foot').textContent=`${n.getMonth()+1}월 ${n.getDate()}일 ${n.getHours()}:${String(n.getMinutes()).padStart(2,'0')} 기준 · 데이터: Open-Meteo (open-meteo.com) · 미세먼지 등급은 환경부 기준`;
+  }catch(e){
+    $('title').textContent='날씨를 불러오지 못했어요';
+    $('err').style.display='block';$('err').textContent='인터넷 연결을 확인하고 새로고침을 눌러 주세요.';
+  }
+}
+$('city').innerHTML=C.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('');
+$('city').addEventListener('change',e=>show(+e.target.value));
+$('list').addEventListener('click',e=>{const b=e.target.closest('.row');if(b){show(+b.dataset.i);window.scrollTo({top:0,behavior:'smooth'})}});
+$('reload').addEventListener('click',load);
+load();
+}
+</script>
+</body>
+</html>
